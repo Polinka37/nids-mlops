@@ -30,6 +30,8 @@ def add(kind, title, grid, sqls, fmt="table", unit=None, thresholds=None, option
 LAST = "(SELECT * FROM predictions ORDER BY id DESC LIMIT 500) w"
 stat_opts = {"colorMode": "background", "graphMode": "none", "textMode": "value_and_name",
              "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False}}
+# для текстовых значений (статус, версия модели) нужно явно разрешить строковые поля
+text_opts = stat_opts | {"textMode": "value", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "/.*/", "values": False}}
 
 # --- верхний ряд: ключевые показатели
 add("stat", "Обработано событий", [0, 0, 4, 4], ["SELECT count(*) AS \"Всего\" FROM predictions"],
@@ -46,13 +48,13 @@ add("stat", "Дрейф признаков (последняя проверка)
     desc="Evidently DataDriftPreset: доля признаков, распределение которых отличается от эталона")
 add("stat", "Статус данных", [16, 0, 4, 4],
     ["SELECT CASE WHEN dataset_drift THEN 'ДРЕЙФ' ELSE 'Норма' END AS \"Статус\" FROM drift_reports ORDER BY id DESC LIMIT 1"],
-    options=stat_opts | {"textMode": "value"},
+    options=text_opts,
     field={"mappings": [{"type": "value", "options": {"ДРЕЙФ": {"color": "red", "index": 0},
                                                       "Норма": {"color": "green", "index": 1}}}],
            "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": None}]}})
 add("stat", "Версия модели", [20, 0, 4, 4],
     ["SELECT model_version AS \"Модель\" FROM predictions ORDER BY id DESC LIMIT 1"],
-    options=stat_opts | {"textMode": "value"}, thresholds=[(None, "purple")])
+    options=text_opts, thresholds=[(None, "purple")])
 
 # --- графики
 ts_opts = {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": True},
@@ -88,7 +90,7 @@ add("timeseries", "Задержка ответа модели, мс", [0, 20, 12
      "WHERE $__timeFilter(processed_at) GROUP BY 1 ORDER BY 1"],
     fmt="time_series", unit="ms", options=ts_opts)
 add("table", "Журнал предсказаний (последние записи)", [12, 20, 12, 7],
-    ["SELECT processed_at AS \"Время\", scenario AS \"Сценарий\", "
+    ["SELECT to_char(processed_at AT TIME ZONE 'Europe/Moscow', 'HH24:MI:SS') AS \"Время\", scenario AS \"Сценарий\", "
      "features->>'service' AS \"Сервис\", category AS \"Истинный класс\", "
      "CASE WHEN prediction = 1 THEN 'ATTACK' ELSE 'normal' END AS \"Решение\", "
      "round(probability::numeric, 3) AS \"P(атака)\" FROM predictions ORDER BY id DESC LIMIT 20"],

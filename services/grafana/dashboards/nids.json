@@ -341,7 +341,7 @@
           "calcs": [
             "lastNotNull"
           ],
-          "fields": "",
+          "fields": "/.*/",
           "values": false
         }
       }
@@ -399,7 +399,7 @@
           "calcs": [
             "lastNotNull"
           ],
-          "fields": "",
+          "fields": "/.*/",
           "values": false
         }
       }
@@ -705,7 +705,7 @@
           "rawQuery": true,
           "editorMode": "code",
           "format": "table",
-          "rawSql": "SELECT processed_at AS \"Время\", scenario AS \"Сценарий\", features->>'service' AS \"Сервис\", category AS \"Истинный класс\", CASE WHEN prediction = 1 THEN 'ATTACK' ELSE 'normal' END AS \"Решение\", round(probability::numeric, 3) AS \"P(атака)\" FROM predictions ORDER BY id DESC LIMIT 20"
+          "rawSql": "SELECT to_char(processed_at AT TIME ZONE 'Europe/Moscow', 'HH24:MI:SS') AS \"Время\", scenario AS \"Сценарий\", features->>'service' AS \"Сервис\", category AS \"Истинный класс\", CASE WHEN prediction = 1 THEN 'ATTACK' ELSE 'normal' END AS \"Решение\", round(probability::numeric, 3) AS \"P(атака)\" FROM predictions ORDER BY id DESC LIMIT 20"
         }
       ],
       "fieldConfig": {

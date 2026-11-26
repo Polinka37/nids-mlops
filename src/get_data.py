@@ -11,7 +11,10 @@ from common import RAW_CSV
 
 def main():
     df = fetch_kddcup99(percent10=True, as_frame=True).frame
-    df["labels"] = df["labels"].map(lambda v: (v.decode() if isinstance(v, bytes) else v).rstrip("."))
+    # sklearn отдаёт строковые признаки как bytes - декодируем, иначе в CSV попадёт "b'tcp'"
+    for col in ["protocol_type", "service", "flag", "labels"]:
+        df[col] = df[col].map(lambda v: v.decode() if isinstance(v, bytes) else v)
+    df["labels"] = df["labels"].str.rstrip(".")
     RAW_CSV.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(RAW_CSV, index=False)
     print(f"{RAW_CSV.name}: {len(df)} записей, {df.shape[1] - 1} признаков")

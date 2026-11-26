@@ -3,7 +3,7 @@
     "f1": 0.99986,
     "precision": 1.0,
     "recall": 0.99973,
-    "roc_auc": 1.0,
+    "roc_auc": 0.99987,
     "accuracy": 0.99989,
     "tp": 10912.0,
     "fp": 0.0,
@@ -15,21 +15,21 @@
     "normal": 1.0
   },
   "drift_stream": {
-    "f1": 0.59904,
+    "f1": 0.54451,
     "precision": 1.0,
-    "recall": 0.4276,
-    "roc_auc": 0.88566,
-    "accuracy": 0.497,
-    "tp": 1503.0,
+    "recall": 0.37411,
+    "roc_auc": 0.82614,
+    "accuracy": 0.45,
+    "tp": 1315.0,
     "fp": 0.0,
     "tn": 485.0,
-    "fn": 2012.0
+    "fn": 2200.0
   },
   "drift_by_category": {
     "dos": 1.0,
     "normal": 1.0,
-    "probe": 0.5476,
-    "r2l": 0.003,
+    "probe": 0.4603,
+    "r2l": 0.001,
     "u2r": 0.0
   }
 }

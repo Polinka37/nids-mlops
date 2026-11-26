@@ -1,7 +1,7 @@
 {
   "model_name": "nids-classifier",
-  "version": 1,
+  "version": 2,
   "alias": "champion",
-  "run_id": "684e8b8ab7d74463a8d54ce1b76ec865",
+  "run_id": "e8e55bd47770482c9e59f2449f04257f",
   "uri": "models:/nids-classifier@champion"
 }
