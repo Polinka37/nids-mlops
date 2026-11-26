@@ -73,7 +73,7 @@ def check(conn):
     metrics = snap.dict()["metrics"]
     summary = next(m for m in metrics if m["metric_name"].startswith("DriftedColumnsCount"))
     per_col = [m for m in metrics if m["metric_name"].startswith("ValueDrift")]
-    features = [(m["config"]["column"], float(m["value"]), is_drifted(m))
+    features = [(m["config"]["column"], float(m["value"]), bool(is_drifted(m)))
                 for m in per_col if m["config"]["column"] != "prediction"]
     pred = next(m for m in per_col if m["config"]["column"] == "prediction")
     share = summary["value"]["share"]
@@ -88,7 +88,7 @@ def check(conn):
                     "total_columns, drift_share, dataset_drift, prediction_drift, report_file) "
                     "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
                     (WINDOW, t_from, t_to, int(summary["value"]["count"]), len(features), share,
-                     dataset_drift, float(pred["value"]), name))
+                     bool(dataset_drift), float(pred["value"]), name))
         rid = cur.fetchone()[0]
         cur.executemany("INSERT INTO drift_features (report_id, feature, drift_score, drifted) VALUES (%s,%s,%s,%s)",
                         [(rid, f, s, d) for f, s, d in features])
@@ -105,6 +105,7 @@ def main():
         try:
             if conn is None or conn.closed:
                 conn = psycopg2.connect(DSN)
+                conn.autocommit = True   # чтение журнала не должно держать транзакцию (блокирует TRUNCATE)
             check(conn)
         except Exception as e:  # noqa: BLE001 - мониторинг не должен падать из-за одной ошибки
             print("Ошибка проверки:", e)

@@ -15,7 +15,6 @@ from datetime import datetime, timezone
 
 import pandas as pd
 from kafka import KafkaProducer
-from kafka.errors import NoBrokersAvailable
 
 TOPIC = "network.traffic"
 LABEL_COLS = ["labels", "category", "is_attack"]
@@ -26,7 +25,7 @@ def connect(bootstrap):
         try:
             return KafkaProducer(bootstrap_servers=bootstrap,
                                  value_serializer=lambda v: json.dumps(v).encode("utf-8"))
-        except NoBrokersAvailable:
+        except Exception:  # noqa: BLE001 - брокер ещё не готов (тип ошибки зависит от версии kafka-python)
             print("Kafka недоступна, повтор через 2 с")
             time.sleep(2)
     raise SystemExit("Не удалось подключиться к Kafka")

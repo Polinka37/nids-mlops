@@ -14,4 +14,4 @@ EOF
 n8n import:credentials --input=/tmp/credentials.json
 rm /tmp/credentials.json
 n8n import:workflow --input=/import/workflow.json
-n8n update:workflow --id=nidsStreamFlow01 --active=true
+# Активация выполняется после запуска n8n скриптом tools/n8n_bootstrap.py (через REST API)

@@ -27,6 +27,9 @@ def load_model():
     name, alias = MODEL_URI.removeprefix("models:/").split("@")
     version = MlflowClient().get_model_version_by_alias(name, alias).version
     model = mlflow.sklearn.load_model(MODEL_URI)
+    clf = model.steps[-1][1]
+    if hasattr(clf, "n_jobs"):
+        clf.n_jobs = 1          # для одной записи пул потоков только добавляет задержку
     state.update(model=model, version=f"{name} v{version}", features=list(model.feature_names_in_),
                  loaded_at=time.strftime("%Y-%m-%d %H:%M:%S"))
     log.info("Загружена модель %s", state["version"])
