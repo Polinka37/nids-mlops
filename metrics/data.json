@@ -1,0 +1,21 @@
+{
+  "raw_rows": 494021,
+  "unique_rows": 145586,
+  "train_rows": 113923,
+  "test_rows": 28481,
+  "train_attack_share": 0.3832,
+  "novel_attack_rows": 3182,
+  "stream_normal_attack_share": 0.3713,
+  "stream_drift_attack_share": 0.8788,
+  "train_categories": {
+    "normal": 70266,
+    "dos": 43657
+  },
+  "drift_categories": {
+    "probe": 2131,
+    "r2l": 999,
+    "normal": 485,
+    "dos": 333,
+    "u2r": 52
+  }
+}

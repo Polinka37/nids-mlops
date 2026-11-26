@@ -100,7 +100,8 @@ def main():
         mlflow.log_params(hp)
         mlflow.log_metrics({f"val_{k}": best[k] for k in ("f1", "precision", "recall", "roc_auc")})
         mlflow.log_artifact(str(MODELS.parent / "params.yaml"))
-        mlflow.sklearn.log_model(model, name="model", input_example=X.head(5),
+        # cloudpickle: формат skops (по умолчанию в MLflow 3) не принимает деревья HistGradientBoosting
+        mlflow.sklearn.log_model(model, name="model", input_example=X.head(5), serialization_format="cloudpickle",
                                  signature=infer_signature(X.head(100), model.predict(X.head(100))))
         run_id = run.info.run_id
 

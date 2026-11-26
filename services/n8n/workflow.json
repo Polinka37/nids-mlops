@@ -1,0 +1,68 @@
+{
+  "id": "nidsStreamFlow01",
+  "name": "NIDS: Kafka -> модель -> журнал",
+  "active": false,
+  "settings": {"executionOrder": "v1", "saveDataSuccessExecution": "all"},
+  "nodes": [
+    {
+      "id": "6b1c1f0e-0001-4a51-9d0a-000000000001",
+      "name": "Kafka Trigger",
+      "type": "n8n-nodes-base.kafkaTrigger",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "parameters": {
+        "topic": "network.traffic",
+        "groupId": "n8n-nids",
+        "options": {"jsonParseMessage": true, "onlyMessage": true, "parallelProcessing": false}
+      },
+      "credentials": {"kafka": {"id": "kafkaNidsCred001", "name": "Kafka (nids)"}}
+    },
+    {
+      "id": "6b1c1f0e-0002-4a51-9d0a-000000000002",
+      "name": "Классификация (model-service)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [260, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "http://model-service:8000/predict",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ features: $json.features }) }}",
+        "options": {"timeout": 10000}
+      }
+    },
+    {
+      "id": "6b1c1f0e-0003-4a51-9d0a-000000000003",
+      "name": "Запись журнала",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [520, 0],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Объединяем исходное сообщение из Kafka и ответ модели в одну запись журнала\nconst msg = $('Kafka Trigger').item.json;\nconst p = $json;\nreturn {\n  json: {\n    event_id: msg.event_id,\n    event_ts: msg.ts,\n    scenario: msg.scenario,\n    features: JSON.stringify(msg.features),\n    true_label: msg.true_label,\n    category: msg.category,\n    prediction: p.is_attack,\n    probability: p.attack_probability,\n    model_version: p.model_version,\n    latency_ms: p.latency_ms,\n    verdict: p.is_attack ? 'ATTACK' : 'normal'\n  }\n};"
+      }
+    },
+    {
+      "id": "6b1c1f0e-0004-4a51-9d0a-000000000004",
+      "name": "Журнал (Postgres)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [780, 0],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO predictions (event_id, event_ts, scenario, features, true_label, category, prediction, probability, model_version, latency_ms) VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10)",
+        "options": {
+          "queryReplacement": "={{ [$json.event_id, $json.event_ts, $json.scenario, $json.features, $json.true_label, $json.category, $json.prediction, $json.probability, $json.model_version, $json.latency_ms] }}"
+        }
+      },
+      "credentials": {"postgres": {"id": "pgNidsCred000001", "name": "Postgres (nids)"}}
+    }
+  ],
+  "connections": {
+    "Kafka Trigger": {"main": [[{"node": "Классификация (model-service)", "type": "main", "index": 0}]]},
+    "Классификация (model-service)": {"main": [[{"node": "Запись журнала", "type": "main", "index": 0}]]},
+    "Запись журнала": {"main": [[{"node": "Журнал (Postgres)", "type": "main", "index": 0}]]}
+  },
+  "pinData": {}
+}

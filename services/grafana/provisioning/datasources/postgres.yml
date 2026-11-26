@@ -1,0 +1,15 @@
+apiVersion: 1
+datasources:
+  - name: NIDS Postgres
+    uid: nids-pg
+    type: grafana-postgresql-datasource
+    url: postgres:5432
+    user: nids
+    isDefault: true
+    jsonData:
+      database: nids
+      sslmode: disable
+      postgresVersion: 1600
+      timescaledb: false
+    secureJsonData:
+      password: ${POSTGRES_PASSWORD}

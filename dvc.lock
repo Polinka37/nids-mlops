@@ -1,0 +1,153 @@
+schema: '2.0'
+stages:
+  prepare:
+    cmd: python src/prepare.py
+    deps:
+    - path: data/raw/kddcup99_10.csv
+      hash: md5
+      md5: 8da292bcdbf8c6b3654bd6982382a99e
+      size: 72578857
+    - path: src/common.py
+      hash: md5
+      md5: 188bea72efd63a6f883f577f4fdd77db
+      size: 1989
+    - path: src/prepare.py
+      hash: md5
+      md5: 19d97a7a733523ab7ba03dc4ce8f212d
+      size: 3387
+    params:
+      params.yaml:
+        prepare:
+          seed: 42
+          test_size: 0.2
+          reference_size: 5000
+          stream_size: 4000
+          holdout_categories:
+          - probe
+          - r2l
+          - u2r
+    outs:
+    - path: data/processed
+      hash: md5
+      md5: f4622f5887730cdc5b6e6be6583ca239.dir
+      size: 28978266
+      nfiles: 3
+    - path: data/stream
+      hash: md5
+      md5: 15b7e2c9da49b5233768db111278527e.dir
+      size: 1569538
+      nfiles: 2
+    - path: metrics/data.json
+      hash: md5
+      md5: 8c2c2d762ec7a63b4ab90ed2fc6cf0cc
+      size: 435
+  train:
+    cmd: python src/train.py
+    deps:
+    - path: data/processed/train.csv
+      hash: md5
+      md5: 815ebf6b7cdcd7047eaae39b14010594
+      size: 22395336
+    - path: src/common.py
+      hash: md5
+      md5: 188bea72efd63a6f883f577f4fdd77db
+      size: 1989
+    - path: src/train.py
+      hash: md5
+      md5: f4d0c4403a3d1687f625f137f1fc4d2d
+      size: 5973
+    params:
+      params.yaml:
+        train:
+          seed: 42
+          val_size: 0.2
+          models:
+            logreg:
+              C:
+              - 0.1
+              - 1.0
+              - 10.0
+            random_forest:
+              n_estimators:
+              - 100
+              - 200
+              max_depth:
+              - 10
+              - 20
+            hist_gb:
+              learning_rate:
+              - 0.05
+              - 0.1
+              max_iter:
+              - 100
+              - 200
+    outs:
+    - path: metrics/selection.csv
+      hash: md5
+      md5: ef79164bc145c2dac3b566006e809131
+      size: 816
+    - path: metrics/train.json
+      hash: md5
+      md5: 1253aed1ad1300e3ea9496fe8084f433
+      size: 125
+    - path: models/model.joblib
+      hash: md5
+      md5: 8052655b02c7e459a7b6a1a5ea855887
+      size: 1457666
+    - path: models/run.json
+      hash: md5
+      md5: b04b7836be25eae1cc9b09c3f939e9cb
+      size: 149
+  evaluate:
+    cmd: python src/evaluate.py
+    deps:
+    - path: data/processed/test.csv
+      hash: md5
+      md5: 24273c96824d2113e00d782c49a0089a
+      size: 5599613
+    - path: data/stream/drift.csv
+      hash: md5
+      md5: e760ee6eac16dd298bd814cf8777187b
+      size: 782718
+    - path: models/model.joblib
+      hash: md5
+      md5: 8052655b02c7e459a7b6a1a5ea855887
+      size: 1457666
+    - path: src/evaluate.py
+      hash: md5
+      md5: 5d0d0d26d26bd489e33aa236afd58245
+      size: 2703
+    outs:
+    - path: metrics/confusion.csv
+      hash: md5
+      md5: f64e7f34175fbeb007d1382899876621
+      size: 394488
+    - path: metrics/eval.json
+      hash: md5
+      md5: e0eac6216fd8f3fef54f4255e19fe568
+      size: 616
+  register:
+    cmd: python src/register.py
+    deps:
+    - path: metrics/eval.json
+      hash: md5
+      md5: e0eac6216fd8f3fef54f4255e19fe568
+      size: 616
+    - path: models/model.joblib
+      hash: md5
+      md5: 8052655b02c7e459a7b6a1a5ea855887
+      size: 1457666
+    - path: src/register.py
+      hash: md5
+      md5: 77567a92ae62dc647b7191259fd9ad11
+      size: 1801
+    params:
+      params.yaml:
+        register:
+          model_name: nids-classifier
+          alias: champion
+    outs:
+    - path: metrics/registry.json
+      hash: md5
+      md5: f8efefd6ba9474dcebdb57ff32497422
+      size: 175
