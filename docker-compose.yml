@@ -1,0 +1,144 @@
+# Инфраструктура системы обнаружения сетевых вторжений (NIDS)
+# Запуск: docker compose up -d --build ; генерация трафика: docker compose run --rm producer --scenario normal
+name: nids
+
+services:
+  # ---------- поток данных ----------
+  kafka:
+    image: apache/kafka:3.7.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:9094,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    ports: ["9094:9094"]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      interval: 10s
+      retries: 12
+
+  kafka-init:   # создаёт топик network.traffic и завершается
+    image: apache/kafka:3.7.0
+    depends_on: {kafka: {condition: service_healthy}}
+    entrypoint: ["/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:9092", "--create",
+                 "--if-not-exists", "--topic", "network.traffic", "--partitions", "1", "--replication-factor", "1"]
+    restart: "no"
+
+  producer:     # источник трафика; запускается вручную: docker compose run --rm producer --scenario drift
+    build: ./services/producer
+    profiles: ["tools"]
+    environment:
+      KAFKA_BOOTSTRAP: kafka:9092
+    volumes: ["./data/stream:/data:ro"]
+    depends_on: {kafka-init: {condition: service_completed_successfully}}
+
+  # ---------- хранилище журнала ----------
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: nids
+      POSTGRES_USER: nids
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./services/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nids -d nids"]
+      interval: 5s
+      retries: 12
+
+  # ---------- эксперименты и реестр моделей ----------
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.17.2
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --artifacts-destination /mlflow/artifacts
+      --allowed-hosts localhost:5000,127.0.0.1:5000,mlflow:5000
+    volumes: ["./mlflow_data:/mlflow"]
+    ports: ["5000:5000"]
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://localhost:5000/health')\""]
+      interval: 10s
+      retries: 12
+
+  # ---------- сервис модели ----------
+  model-service:
+    build: ./services/model_service
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MODEL_URI: models:/nids-classifier@champion
+    ports: ["8000:8000"]
+    depends_on: {mlflow: {condition: service_healthy}}
+    restart: on-failure
+
+  # ---------- обработка потока ----------
+  n8n-import:   # импорт учётных данных и рабочего процесса в n8n при первом запуске
+    image: n8nio/n8n:1.123.4
+    env_file: .env
+    environment: &n8n_env
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_SECURE_COOKIE: "false"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "false"
+      N8N_RUNNERS_ENABLED: "true"
+      GENERIC_TIMEZONE: Europe/Moscow
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "48"
+    entrypoint: ["/bin/sh", "/import/import.sh"]
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./services/n8n:/import:ro
+    restart: "no"
+
+  n8n:
+    image: n8nio/n8n:1.123.4
+    environment: *n8n_env
+    volumes: ["n8n_data:/home/node/.n8n"]
+    ports: ["5678:5678"]
+    depends_on:
+      n8n-import: {condition: service_completed_successfully}
+      kafka-init: {condition: service_completed_successfully}
+      postgres: {condition: service_healthy}
+      model-service: {condition: service_started}
+
+  # ---------- мониторинг ----------
+  drift-monitor:
+    build: ./services/drift_monitor
+    environment:
+      PG_DSN: postgresql://nids:${POSTGRES_PASSWORD}@postgres:5432/nids
+      REFERENCE_CSV: /reference/reference.csv
+      WINDOW_SIZE: "500"
+      CHECK_INTERVAL: "20"
+    volumes:
+      - ./data/processed:/reference:ro
+      - ./reports:/reports
+    ports: ["8085:8085"]
+    depends_on: {postgres: {condition: service_healthy}}
+    restart: on-failure
+
+  grafana:
+    image: grafana/grafana:11.6.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
+      GF_USERS_DEFAULT_THEME: light
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./services/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./services/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3000:3000"]
+    depends_on: {postgres: {condition: service_healthy}}
+
+volumes:
+  pgdata:
+  n8n_data:

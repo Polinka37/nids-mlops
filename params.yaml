@@ -1,0 +1,25 @@
+prepare:
+  seed: 42
+  test_size: 0.2          # доля тестовой выборки среди «известного» трафика
+  reference_size: 5000    # эталонная выборка для Evidently (из обучающих данных)
+  stream_size: 4000       # записей в каждом потоковом сценарии
+  # Типы атак, которых нет в обучающих данных: они появляются только в сценарии дрейфа
+  # (разведка сети - probe, удалённый доступ - r2l, повышение привилегий - u2r)
+  holdout_categories: [probe, r2l, u2r]
+
+train:
+  seed: 42
+  val_size: 0.2           # доля валидационной выборки для подбора модели
+  models:                 # каждая модель - отдельный запуск MLflow
+    logreg:
+      C: [0.1, 1.0, 10.0]
+    random_forest:
+      n_estimators: [100, 200]
+      max_depth: [10, 20]
+    hist_gb:
+      learning_rate: [0.05, 0.1]
+      max_iter: [100, 200]
+
+register:
+  model_name: nids-classifier
+  alias: champion
