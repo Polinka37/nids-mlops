@@ -4,6 +4,19 @@
 (норма / атака) и охватывает весь жизненный цикл модели — от данных до работающего сервиса
 с мониторингом дрейфа.
 
+**Выполнили:** Егорова П.Д., Миронова А.О., Цагараев С.А. (группа КТСО-01-23)<br>
+**Проверил:** Чесалин А.Н.
+
+## Материалы для защиты
+
+| Материал | Файл |
+|---|---|
+| Пояснительная записка | [docs/Пояснительная_записка_NIDS_MLOps.docx](docs/Пояснительная_записка_NIDS_MLOps.docx) |
+| Презентация | [docs/Презентация_NIDS_MLOps.pptx](docs/Презентация_NIDS_MLOps.pptx) |
+| Видео демонстрации (запись экрана, 4,5 мин) | [docs/Демонстрация_NIDS_MLOps.mp4](docs/Демонстрация_NIDS_MLOps.mp4) |
+
+Файлы открываются кнопкой «Download raw file» на странице файла.
+
 | Этап | Инструмент |
 |---|---|
 | Код и конфигурация | Git |
@@ -40,7 +53,9 @@ dvc.yaml, params.yaml, docker-compose.yml
 cp .env.example .env            # задать пароли
 python -m venv .venv && .venv/Scripts/pip install -r requirements.txt
 docker compose up -d mlflow     # сервер экспериментов http://localhost:5000
-dvc pull                        # данные из удалённого хранилища (или: python src/get_data.py)
+python src/get_data.py          # данные KDD Cup 99 (удалённое хранилище DVC - локальная папка авторов,
+                                # поэтому вне их компьютера данные загружаются заново; dvc repro
+                                # затем воспроизводит выборки и модель по dvc.lock)
 dvc repro                       # prepare -> train -> evaluate -> register
 docker compose up -d --build    # Kafka, Postgres, сервис модели, n8n, мониторинг, Grafana
 python tools/n8n_bootstrap.py   # учётная запись n8n и активация рабочего процесса
